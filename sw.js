@@ -1,5 +1,5 @@
 // Tide service worker: lets the app open with no internet once it's been opened once.
-const CACHE = 'tide-v2';
+const CACHE = 'tide-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -9,7 +9,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('tide-') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -24,7 +24,13 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
-        .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return r; })
+        .then(async r => {
+          if (r.ok) {
+            const copy = r.clone();
+            await caches.open(CACHE).then(c => c.put('./index.html', copy)).catch(() => {});
+          }
+          return r;
+        })
         .catch(() => caches.match('./index.html'))
     );
     return;
